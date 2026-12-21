@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import { DEFAULT_MAPPINGS } from '../lib/defaults';
+import { makeId } from '../lib/format';
+import type { MappingEntry } from '../lib/types';
+
+interface SettingsDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  mappings: MappingEntry[];
+  onMappingsChange: (mappings: MappingEntry[]) => void;
+}
+
+export default function SettingsDrawer({ open, onClose, mappings, onMappingsChange }: SettingsDrawerProps) {
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const prefixCounts = new Map<string, number>();
+  for (const entry of mappings) {
+    const key = entry.prefix.trim().toUpperCase();
+    if (key) prefixCounts.set(key, (prefixCounts.get(key) ?? 0) + 1);
+  }
+  const isDuplicatePrefix = (prefix: string) => {
+    const key = prefix.trim().toUpperCase();
+    return key !== '' && (prefixCounts.get(key) ?? 0) > 1;
+  };
+
+  const updateMapping = (id: string, patch: Partial<MappingEntry>) => {
+    onMappingsChange(mappings.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
+  };
+  const addMapping = () => {
+    const id = makeId();
+    setFocusId(id);
+    onMappingsChange([...mappings, { id, prefix: '', area: '' }]);
+  };
+  const removeMapping = (id: string) => {
+    onMappingsChange(mappings.filter((entry) => entry.id !== id));
+  };
+  const resetMappings = () => {
+    onMappingsChange(DEFAULT_MAPPINGS.map((entry) => ({ ...entry })));
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <button type="button" className="absolute inset-0 cursor-default bg-black/70" onClick={onClose} aria-label="Close settings" tabIndex={-1} />
+
+      <div className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-700 bg-slate-900 shadow-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3">
+          <h2 id="settings-title" className="text-base font-bold text-amber-300">
+            Settings
+          </h2>
+          <button type="button" onClick={onClose} className="btn btn-ghost min-h-9 px-2.5" aria-label="Close settings">
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-5 overflow-y-auto p-4">
+          {/* Node-to-Area Mapping */}
+          <section className="rounded-xl border border-slate-700 bg-slate-950/60 p-3 sm:p-4" aria-labelledby="mapping-heading">
+            <h3 id="mapping-heading" className="text-sm font-bold tracking-wide text-slate-100 uppercase">
+              Node-to-Area Mapping
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              AREA is filled only when the ticket states "Area:" or contains a node code from this table. A node matches
+              by exact prefix or by its leading characters (for example BGC005 or BGC). Unmatched nodes stay blank.
+              Changes save automatically and apply to the next parse.
+            </p>
+
+            <div className="mt-3 grid grid-cols-[1fr_1fr_2.5rem] gap-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+              <span>Node prefix</span>
+              <span>Area</span>
+              <span className="sr-only">Remove</span>
+            </div>
+
+            <div className="mt-1 space-y-2">
+              {mappings.length === 0 && (
+                <p className="rounded-lg border border-dashed border-slate-700 px-3 py-2 text-xs text-slate-400">
+                  No mappings yet. AREA stays blank unless the ticket states it.
+                </p>
+              )}
+              {mappings.map((entry) => {
+                const duplicate = isDuplicatePrefix(entry.prefix);
+                return (
+                  <div key={entry.id}>
+                    <div className="grid grid-cols-[1fr_1fr_2.5rem] items-center gap-2">
+                      <input
+                        type="text"
+                        value={entry.prefix}
+                        autoFocus={entry.id === focusId}
+                        onChange={(event) => updateMapping(entry.id, { prefix: event.target.value.toUpperCase() })}
+                        placeholder="BGC005"
+                        aria-label="Node prefix"
+                        spellCheck={false}
+                        autoComplete="off"
+                        className={`field font-mono text-xs ${duplicate ? 'border-rose-400' : ''}`}
+                      />
+                      <input
+                        type="text"
+                        value={entry.area}
+                        onChange={(event) => updateMapping(entry.id, { area: event.target.value.toUpperCase() })}
+                        placeholder="BAGUIO"
+                        aria-label="Area for node prefix"
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="field font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeMapping(entry.id)}
+                        className="btn btn-danger min-h-9 px-0 py-0 text-sm"
+                        aria-label={`Remove mapping ${entry.prefix || 'new'}`}
+                        title="Remove mapping"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    {duplicate && <p className="mt-1 text-xs text-rose-300">Duplicate prefix. The first match wins.</p>}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={addMapping} className="btn btn-secondary">
+                + Add mapping
+              </button>
+              <button type="button" onClick={resetMappings} className="btn btn-ghost border border-slate-700">
+                Reset to examples
+              </button>
+            </div>
+          </section>
+
+          <p className="pb-4 text-xs leading-relaxed text-slate-500">
+            Table rows and mappings are saved in this browser only (localStorage).
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

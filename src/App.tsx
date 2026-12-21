@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import InstallBanner from './components/InstallBanner';
+import KpiBar from './components/KpiBar';
+import PastePanel from './components/PastePanel';
+import SettingsDrawer from './components/SettingsDrawer';
+import TicketTable from './components/TicketTable';
+import Toast from './components/Toast';
+import { CheckIcon, CopyIcon } from './components/icons';
+import { copyTextToClipboard, rowsToMatrix, toTsv } from './lib/export';
+import { parseBatch } from './lib/parser';
+import { SAMPLE_BATCH } from './lib/sample';
+import { loadMappings, loadRows, saveMappings, saveRows } from './lib/storage';
+import type { BatchMode, FieldKey, MappingEntry, ToastMessage, TicketRow } from './lib/types';
+
+export default function App() {
+  const [rawInput, setRawInput] = useState('');
+  const [rows, setRows] = useState<TicketRow[]>(() => loadRows());
+  const [mappings, setMappings] = useState<MappingEntry[]>(() => loadMappings());
+  const [batchMode, setBatchMode] = useState<BatchMode>('replace');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [parseWarnings, setParseWarnings] = useState<string[]>([]);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [copied, setCopied] = useState(false);
+  const toastTimer = useRef<number | null>(null);
+  const copiedTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    saveRows(rows);
+  }, [rows]);
+  useEffect(() => {
+    saveMappings(mappings);
+  }, [mappings]);
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+    };
+  }, []);
+
+  const showToast = useCallback((kind: ToastMessage['kind'], text: string) => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), kind, text });
+    toastTimer.current = window.setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+
+  const duplicateRefs = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const key = row.referenceNumber.trim().toUpperCase();
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const duplicates = new Set<string>();
+    counts.forEach((count, key) => {
+      if (count > 1) duplicates.add(key);
+    });
+    return duplicates;
+  }, [rows]);
+  const duplicateList = useMemo(() => Array.from(duplicateRefs), [duplicateRefs]);
+
+  const handleLoadSample = () => {
+    setRawInput(SAMPLE_BATCH);
+    showToast('info', 'Sample batch loaded. Press the amber Parse button to put it in the table.');
+  };
+
+  const handleClearInput = () => {
+    setRawInput('');
+    setParseWarnings([]);
+    showToast('info', 'Paste area cleared. Table rows are unchanged.');
+  };
+
+  const handleParse = () => {
+    const parsed = parseBatch(rawInput, mappings, new Date());
+    if (parsed.rows.length === 0) {
+      showToast('error', 'No ticket blocks found. Paste at least one ticket block, then parse again.');
+      return;
+    }
+    const noun = parsed.rows.length === 1 ? 'ticket' : 'tickets';
+    if (batchMode === 'replace') {
+      setRows(parsed.rows);
+      showToast('ok', `Parsed ${parsed.rows.length} ${noun}. Table replaced.`);
+    } else {
+      setRows((previous) => [...previous, ...parsed.rows]);
+      showToast('ok', `Parsed ${parsed.rows.length} ${noun}. Added after the current rows.`);
+    }
+    setParseWarnings(parsed.warnings);
+  };
+
+  const handleUpdateCell = useCallback((id: string, key: FieldKey, value: string) => {
+    setRows((previous) => previous.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
+  }, []);
+
+  const handleDeleteRow = useCallback((id: string) => {
+    setRows((previous) => previous.filter((row) => row.id !== id));
+  }, []);
+
+  const handleReset = () => {
+    if (rows.length > 0 && !window.confirm('Clear all table rows and the paste area?')) return;
+    setRows([]);
+    setRawInput('');
+    setParseWarnings([]);
+    showToast('info', 'Table cleared. Ready for a new batch.');
+  };
+
+  const handleCopyData = async () => {
+    if (rows.length === 0) {
+      showToast('error', 'There are no rows to copy.');
+      return;
+    }
+    const ok = await copyTextToClipboard(toTsv(rowsToMatrix(rows)));
+    if (ok) {
+      setCopied(true);
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
+      showToast('ok', `Copied ${rows.length} data ${rows.length === 1 ? 'row' : 'rows'}.`);
+    } else {
+      showToast('error', 'Could not copy to the clipboard. Try again from a secure page (https or localhost).');
+    }
+  };
+
+  const duplicatePreview = duplicateList.slice(0, 6).join(', ');
+  const duplicateMore = duplicateList.length > 6 ? `, +${duplicateList.length - 6} more` : '';
+
+  return (
+    <div className="min-h-dvh bg-slate-950 text-slate-100">
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-3 py-2.5 sm:px-5">
+          <img src="icons/icon.svg" alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-base font-extrabold tracking-tight text-slate-50 sm:text-xl">
+              LCP Ticket Sheet Formatter
+            </h1>
+            <p className="hidden truncate text-xs text-slate-400 sm:block">
+              Raw TT / FOC alerts to 15-column NOC table · works offline
+            </p>
+          </div>
+          <button type="button" onClick={() => setSettingsOpen(true)} className="btn btn-secondary" aria-haspopup="dialog">
+            Settings
+          </button>
+        </div>
+      </header>
+
+      <InstallBanner />
+
+      <main className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-5">
+        <PastePanel
+          value={rawInput}
+          onChange={setRawInput}
+          onLoadSample={handleLoadSample}
+          onClear={handleClearInput}
+          onParse={handleParse}
+          batchMode={batchMode}
+          onBatchModeChange={setBatchMode}
+        />
+
+        <KpiBar rows={rows} />
+
+        <section aria-label="Parsed table" className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto text-sm font-bold tracking-wide text-slate-300 uppercase">
+              Parsed Table
+              <span className="ml-2 rounded-full bg-slate-800 px-2 py-0.5 font-mono text-xs text-amber-300">{rows.length}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => void handleCopyData()}
+              disabled={rows.length === 0}
+              className="btn btn-accent"
+              title="Copy all data rows to the clipboard."
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? 'Copied!' : 'Copy Data'}
+            </button>
+            <button type="button" onClick={handleReset} className="btn btn-danger">
+              Reset / New Batch
+            </button>
+          </div>
+
+          {duplicateList.length > 0 && (
+            <div role="status" className="rounded-lg border border-rose-500/50 bg-rose-950/50 px-3 py-2 text-sm text-rose-100">
+              <span className="font-bold">Duplicate warning:</span> {duplicatePreview}
+              {duplicateMore} {duplicateList.length === 1 ? 'appears' : 'appear'} more than once. Check before you copy.
+            </div>
+          )}
+
+          {parseWarnings.length > 0 && (
+            <div role="status" className="rounded-lg border border-amber-500/50 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+              <span className="font-bold">Parser notes:</span> {parseWarnings.join(' ')}
+            </div>
+          )}
+
+          {rows.length > 0 ? (
+            <TicketTable rows={rows} duplicateRefs={duplicateRefs} onUpdate={handleUpdateCell} onDelete={handleDeleteRow} />
+          ) : (
+            <div className="card flex flex-col items-center justify-center gap-2 p-8 text-center">
+              <p className="text-base font-bold text-slate-200">No rows in the table yet</p>
+              <p className="max-w-md text-sm leading-relaxed text-slate-400">
+                Paste ticket blocks above and press the amber Parse button. Or press "Load Sample Batch" to try a sample.
+                A new batch replaces the table unless you switch to Append mode.
+              </p>
+            </div>
+          )}
+
+          <p className="text-xs leading-relaxed text-slate-500">
+            Tip: scroll sideways to see all 15 columns. Every cell is editable and every edit saves on this device.
+            "Copy Data" copies the data rows only, ready to paste below the header row.
+          </p>
+        </section>
+      </main>
+
+      <footer className="mx-auto max-w-[1600px] px-3 pb-8 text-xs text-slate-500 sm:px-5">
+        Works offline after the first load. Data stays in this browser until you copy it.
+      </footer>
+
+      <SettingsDrawer open={settingsOpen} onClose={closeSettings} mappings={mappings} onMappingsChange={setMappings} />
+      <Toast toast={toast} />
+    </div>
+  );
+}

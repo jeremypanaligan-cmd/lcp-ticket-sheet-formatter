@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-slate-950 font-sans text-slate-100 antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    @apply bg-amber-400/40 text-white;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm leading-none font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:opacity-40;
+  }
+
+  .btn-primary {
+    @apply bg-amber-400 text-slate-950 hover:bg-amber-300 active:bg-amber-500;
+  }
+
+  .btn-accent {
+    @apply bg-emerald-400 text-slate-950 hover:bg-emerald-300 active:bg-emerald-500;
+  }
+
+  .btn-secondary {
+    @apply border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 active:bg-slate-600;
+  }
+
+  .btn-ghost {
+    @apply text-slate-300 hover:bg-slate-800 hover:text-slate-100;
+  }
+
+  .btn-danger {
+    @apply border border-rose-500/50 bg-rose-500/10 text-rose-200 hover:bg-rose-500/25;
+  }
+
+  .field {
+    @apply block w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-base text-slate-100 placeholder:text-slate-600 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/40 focus:outline-none sm:text-sm;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-bold tracking-wide text-slate-300 uppercase;
+  }
+
+  .card {
+    @apply rounded-xl border border-slate-700 bg-slate-900 shadow-lg;
+  }
+
+  .cell-input {
+    @apply block bg-transparent px-2 py-2 font-mono text-[13px] text-slate-100 placeholder:text-slate-600 focus:bg-amber-400/10 focus:ring-1 focus:ring-amber-400 focus:ring-inset focus:outline-none;
+  }
+}
