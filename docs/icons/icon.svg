@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="LCP Ticket Sheet Formatter">
+  <rect width="512" height="512" rx="102" fill="#0f172a"/>
+  <rect x="72" y="102" width="368" height="46" rx="10" fill="#fbbf24"/>
+  <rect x="72" y="163" width="113" height="72" rx="8" fill="#e2e8f0"/>
+  <rect x="200" y="163" width="113" height="72" rx="8" fill="#e2e8f0"/>
+  <rect x="327" y="163" width="113" height="72" rx="8" fill="#e2e8f0"/>
+  <rect x="72" y="250" width="113" height="72" rx="8" fill="#f1f5f9"/>
+  <rect x="200" y="250" width="113" height="72" rx="8" fill="#f1f5f9"/>
+  <rect x="327" y="250" width="113" height="72" rx="8" fill="#22c55e"/>
+  <rect x="72" y="337" width="113" height="72" rx="8" fill="#cbd5e1"/>
+  <rect x="200" y="337" width="113" height="72" rx="8" fill="#cbd5e1"/>
+  <rect x="327" y="337" width="113" height="72" rx="8" fill="#cbd5e1"/>
+</svg>
