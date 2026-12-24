@@ -30,6 +30,7 @@ export interface ColumnDef {
 export interface MappingEntry {
   id: string;
   prefix: string;
+  province: string;
   area: string;
 }
 

@@ -1,5 +1,5 @@
 import { PROVINCES } from './defaults';
-import { makeId } from './format';
+import { formatProvinceColumn, makeId } from './format';
 import type { MappingEntry, TicketRow } from './types';
 
 const MONTH_NAMES = [
@@ -197,24 +197,30 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function resolveAreaFromMappings(upperText: string, mappings: MappingEntry[]): string {
+interface MappingLocation {
+  area: string;
+  province: string;
+}
+
+function resolveLocationFromMappings(upperText: string, mappings: MappingEntry[]): MappingLocation {
   const entries = mappings
     .map((entry) => ({
       key: entry.prefix.trim().toUpperCase().replace(/\s+/g, ''),
       area: entry.area.trim().replace(/\s+/g, ' ').toUpperCase(),
+      province: entry.province.trim().replace(/\s+/g, ' ').toUpperCase(),
     }))
     .filter((entry) => entry.key.length > 0 && entry.area.length > 0)
     .sort((a, b) => b.key.length - a.key.length);
-  if (entries.length === 0) return '';
+  if (entries.length === 0) return { area: '', province: '' };
 
   const nodePattern = /\b[A-Z]{2,6}\d{2,5}[A-Z]?(?![A-Z0-9])/g;
   let match: RegExpExecArray | null;
   while ((match = nodePattern.exec(upperText)) !== null) {
     const node = match[0];
     const hit = entries.find((entry) => node === entry.key || node.startsWith(entry.key));
-    if (hit) return hit.area;
+    if (hit) return { area: hit.area, province: hit.province };
   }
-  return '';
+  return { area: '', province: '' };
 }
 
 function cleanValue(value: string | undefined): string {
@@ -274,16 +280,16 @@ export function parseTicketBlock(
       }
     }
   }
-  if (province) {
-    province = province.replace(/\s+/g, '_');
-    if (province === 'MOUNTAIN_PROVINCE') province = 'MT_PROVINCE';
-  }
+  const location = resolveLocationFromMappings(upper, mappings);
+  // When the ticket does not state a province, use the province for the node code from the mapping table.
+  if (!province) province = location.province;
+  if (province) province = formatProvinceColumn(province);
 
   // AREA: explicit "Area:" first, then the user's node-to-area table. Never guessed.
   let area = '';
   const areaLabeled = text.match(/\barea\s*[:\-]\s*([^\n,;]+)/i);
   if (areaLabeled) area = areaLabeled[1].replace(/\s+/g, ' ').trim().toUpperCase();
-  if (!area) area = resolveAreaFromMappings(upper, mappings);
+  if (!area) area = location.area;
 
   // FOR BACKBONE type of link DWDM/NPE
   let backbone = '';
@@ -304,8 +310,8 @@ export function parseTicketBlock(
   const cause = text.match(/\b(?:(?:for\s+)?olt\s+)?cause(?:\s+(?:of|for)\s+dt)?\b[ \t]*[:\-][ \t]*([^\n]+)/i);
   if (cause) oltCause = cleanValue(cause[1]);
 
-  // SA/NSA
-  let saNsa = '';
+  // SA/NSA: use the value in the ticket, default is SA.
+  let saNsa = 'SA';
   const modeLabeled = text.match(
     /\b(?:sa\s*\/\s*nsa|sa-nsa|network\s+mode|access\s+mode|mode|network)\b[ \t]*[:\-][ \t]*(NSA|SA)\b/i
   );

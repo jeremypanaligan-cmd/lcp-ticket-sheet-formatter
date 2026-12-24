@@ -2,7 +2,7 @@
  * Change VERSION when you ship a new build to drop the old cache.
  * The app shell is cached on install. Hashed build files are cached on first use.
  */
-const VERSION = 'lcp-formatter-v7';
+const VERSION = 'lcp-formatter-v10';
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,10 +16,18 @@ const APP_SHELL = [
   './icons/favicon-32.png',
 ];
 
+// OCR files for the picture upload. Cached one by one so one failure does not block the app shell.
+const OCR_ASSETS = [
+  './tesseract/worker.min.js',
+  './tesseract/tesseract-core-simd-lstm.wasm.js',
+  './tesseract/lang/eng.traineddata.gz',
+];
+
 // Cache the app shell, then read index.html to find and cache the hashed JS/CSS build files.
 async function precache() {
   const cache = await caches.open(VERSION);
   await cache.addAll(APP_SHELL);
+  await Promise.all(OCR_ASSETS.map((url) => cache.add(url).catch(() => null)));
   try {
     const response = await fetch('./index.html', { cache: 'reload' });
     const html = await response.text();

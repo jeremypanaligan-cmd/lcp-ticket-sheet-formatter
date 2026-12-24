@@ -3,7 +3,7 @@ import type { MappingEntry, TicketRow } from './types';
 
 const PREFIX = 'lcp-formatter:v1:';
 // Bump this when the default node-to-area list changes so saved mappings get the new defaults.
-const MAPPINGS_VERSION = 2;
+const MAPPINGS_VERSION = 3;
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -51,7 +51,8 @@ function readStoredMappings(): MappingEntry[] | null {
     if (!item || typeof item !== 'object') return [];
     const source = item as Record<string, unknown>;
     if (typeof source.id !== 'string' || typeof source.prefix !== 'string' || typeof source.area !== 'string') return [];
-    return [{ id: source.id, prefix: source.prefix, area: source.area }];
+    const province = typeof source.province === 'string' ? source.province : '';
+    return [{ id: source.id, prefix: source.prefix, province, area: source.area }];
   });
 }
 

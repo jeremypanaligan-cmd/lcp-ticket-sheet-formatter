@@ -45,7 +45,7 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
   const addMapping = () => {
     const id = makeId();
     setFocusId(id);
-    onMappingsChange([...mappings, { id, prefix: '', area: '' }]);
+    onMappingsChange([...mappings, { id, prefix: '', province: '', area: '' }]);
   };
   const removeMapping = (id: string) => {
     onMappingsChange(mappings.filter((entry) => entry.id !== id));
@@ -58,7 +58,7 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <button type="button" className="absolute inset-0 cursor-default bg-black/70" onClick={onClose} aria-label="Close settings" tabIndex={-1} />
 
-      <div className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-700 bg-slate-900 shadow-2xl">
+      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-slate-700 bg-slate-900 shadow-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3">
           <h2 id="settings-title" className="text-base font-bold text-amber-300">
             Settings
@@ -75,13 +75,14 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
               Node-to-Area Mapping
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              AREA is filled only when the ticket states "Area:" or contains a node code from this table. A node matches
+              PROVINCE and AREA are filled from the ticket text or from the node code in this table. A node matches
               by exact prefix or by its leading characters (for example BGC005 or BGC). Unmatched nodes stay blank.
               Changes save automatically and apply to the next parse.
             </p>
 
-            <div className="mt-3 grid grid-cols-[1fr_1fr_2.5rem] gap-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+            <div className="mt-3 grid grid-cols-[1fr_1.1fr_1.1fr_2.5rem] gap-2 text-[11px] font-bold tracking-wide text-slate-400 uppercase">
               <span>Node prefix</span>
+              <span>Province</span>
               <span>Area</span>
               <span className="sr-only">Remove</span>
             </div>
@@ -96,7 +97,7 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
                 const duplicate = isDuplicatePrefix(entry.prefix);
                 return (
                   <div key={entry.id}>
-                    <div className="grid grid-cols-[1fr_1fr_2.5rem] items-center gap-2">
+                    <div className="grid grid-cols-[1fr_1.1fr_1.1fr_2.5rem] items-center gap-2">
                       <input
                         type="text"
                         value={entry.prefix}
@@ -107,6 +108,16 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
                         spellCheck={false}
                         autoComplete="off"
                         className={`field font-mono text-xs ${duplicate ? 'border-rose-400' : ''}`}
+                      />
+                      <input
+                        type="text"
+                        value={entry.province}
+                        onChange={(event) => updateMapping(entry.id, { province: event.target.value.toUpperCase() })}
+                        placeholder="BENGUET"
+                        aria-label="Province for node prefix"
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="field font-mono text-xs"
                       />
                       <input
                         type="text"
@@ -139,7 +150,7 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
                 + Add mapping
               </button>
               <button type="button" onClick={resetMappings} className="btn btn-ghost border border-slate-700">
-                Reset to examples
+                Reset to defaults
               </button>
             </div>
           </section>

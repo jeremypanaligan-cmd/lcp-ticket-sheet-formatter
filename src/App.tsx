@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ImagePanel from './components/ImagePanel';
 import InstallBanner from './components/InstallBanner';
 import KpiBar from './components/KpiBar';
 import PastePanel from './components/PastePanel';
@@ -87,6 +88,18 @@ export default function App() {
     setParseWarnings(parsed.warnings);
   };
 
+  const handleImageRows = (imageRows: TicketRow[], imageWarnings: string[]) => {
+    const noun = imageRows.length === 1 ? 'ticket' : 'tickets';
+    if (batchMode === 'replace') {
+      setRows(imageRows);
+      showToast('ok', `Picture read: ${imageRows.length} ${noun}. Table replaced.`);
+    } else {
+      setRows((previous) => [...previous, ...imageRows]);
+      showToast('ok', `Picture read: ${imageRows.length} ${noun}. Added after the current rows.`);
+    }
+    setParseWarnings(imageWarnings);
+  };
+
   const handleUpdateCell = useCallback((id: string, key: FieldKey, value: string) => {
     setRows((previous) => previous.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
   }, []);
@@ -153,6 +166,8 @@ export default function App() {
           batchMode={batchMode}
           onBatchModeChange={setBatchMode}
         />
+
+        <ImagePanel mappings={mappings} onRows={handleImageRows} />
 
         <KpiBar rows={rows} />
 

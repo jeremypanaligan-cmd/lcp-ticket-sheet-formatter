@@ -1,3 +1,11 @@
+// PROVINCE column format: uppercase, every space becomes "_", MOUNTAIN PROVINCE becomes MT_PROVINCE.
+export function formatProvinceColumn(value: string): string {
+  const normalized = value.replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!normalized) return '';
+  const underscored = normalized.replace(/\s+/g, '_');
+  return underscored === 'MOUNTAIN_PROVINCE' ? 'MT_PROVINCE' : underscored;
+}
+
 export function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
