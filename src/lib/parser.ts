@@ -315,9 +315,29 @@ export function parseTicketBlock(
   const modeLabeled = text.match(
     /\b(?:sa\s*\/\s*nsa|sa-nsa|network\s+mode|access\s+mode|mode|network)\b[ \t]*[:\-][ \t]*(NSA|SA)\b/i
   );
+  let modeInTicket = Boolean(modeLabeled);
   if (modeLabeled) saNsa = modeLabeled[1].toUpperCase();
-  else if (/\bNSA\b/.test(upper)) saNsa = 'NSA';
-  else if (/\bSA\b/.test(upper)) saNsa = 'SA';
+  else if (/\bNSA\b/.test(upper)) {
+    saNsa = 'NSA';
+    modeInTicket = true;
+  } else if (/\bSA\b/.test(upper)) {
+    saNsa = 'SA';
+    modeInTicket = true;
+  }
+
+  // TICKET DESCRIPTION 2: add the default SA to the ticket description when the ticket has no SA/NSA.
+  let description = text;
+  if (!modeInTicket) {
+    const lines = description.split('\n');
+    const titleIndex = lines.findIndex((line) => /^\s*(?:MULTIPLE\s+)?LCP\s+DOWN\b/i.test(line));
+    if (titleIndex >= 0) {
+      lines[titleIndex] = `SA - ${lines[titleIndex].trim()}`;
+    } else {
+      const insertAt = lines.length > 0 && REF_LINE.test(lines[0]) ? 1 : 0;
+      lines.splice(insertAt, 0, 'SA');
+    }
+    description = lines.join('\n');
+  }
 
   // TROUBLE
   let trouble = '';
@@ -352,7 +372,7 @@ export function parseTicketBlock(
     referenceNumber,
     backbone,
     oltCause,
-    description: text,
+    description,
     clientsAffected,
     saNsa,
     trouble,
