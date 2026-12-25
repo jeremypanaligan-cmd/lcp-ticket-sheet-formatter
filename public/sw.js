@@ -2,7 +2,7 @@
  * Change VERSION when you ship a new build to drop the old cache.
  * The app shell is cached on install. Hashed build files are cached on first use.
  */
-const VERSION = 'lcp-formatter-v12';
+const VERSION = 'lcp-formatter-v13';
 const APP_SHELL = [
   './',
   './index.html',

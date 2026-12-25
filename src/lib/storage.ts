@@ -3,7 +3,7 @@ import type { MappingEntry, TicketRow } from './types';
 
 const PREFIX = 'lcp-formatter:v1:';
 // Bump this when the default node-to-area list changes so saved mappings get the new defaults.
-const MAPPINGS_VERSION = 3;
+const MAPPINGS_VERSION = 4;
 
 function readJson<T>(key: string, fallback: T): T {
   try {
