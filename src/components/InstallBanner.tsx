@@ -69,7 +69,7 @@ export default function InstallBanner() {
   return (
     <aside className="border-b border-amber-500/40 bg-amber-400/10 px-3 py-2.5 text-sm text-amber-100 sm:px-5" aria-label="Install app">
       <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
-        <span className="font-bold text-amber-200">Install LCP Formatter</span>
+        <span className="font-bold text-amber-200">Install FOOM Formatter</span>
         {showIOSHint ? (
           <span>On iPhone or iPad: tap Share, then "Add to Home Screen".</span>
         ) : (

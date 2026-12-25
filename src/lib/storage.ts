@@ -23,8 +23,8 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
-export function loadRows(): TicketRow[] {
-  const raw = readJson<unknown>(PREFIX + 'rows', []);
+export function loadRows(key: 'rows' | 'napRows' = 'rows'): TicketRow[] {
+  const raw = readJson<unknown>(PREFIX + key, []);
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((item) => {
     if (!item || typeof item !== 'object') return [];
@@ -40,8 +40,23 @@ export function loadRows(): TicketRow[] {
   });
 }
 
-export function saveRows(rows: TicketRow[]): void {
-  writeJson('rows', rows);
+export function saveRows(rows: TicketRow[], key: 'rows' | 'napRows' = 'rows'): void {
+  writeJson(key, rows);
+}
+
+// Incremental NAP ticket number per date, starting at 1 (written as 0000001).
+export function nextNapSequence(isoDate: string): number {
+  const stored = readJson<unknown>('nap-sequence', {});
+  const map: Record<string, number> = {};
+  if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+    for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
+      if (typeof value === 'number' && Number.isFinite(value)) map[key] = Math.floor(value);
+    }
+  }
+  const next = (map[isoDate] ?? 0) + 1;
+  map[isoDate] = next;
+  writeJson('nap-sequence', map);
+  return next;
 }
 
 function readStoredMappings(): MappingEntry[] | null {

@@ -1,8 +1,8 @@
-/* LCP Ticket Sheet Formatter - offline service worker.
+/* FOOM Ticket Sheet Formatter - offline service worker.
  * Change VERSION when you ship a new build to drop the old cache.
  * The app shell is cached on install. Hashed build files are cached on first use.
  */
-const VERSION = 'lcp-formatter-v13';
+const VERSION = 'lcp-formatter-v14';
 const APP_SHELL = [
   './',
   './index.html',

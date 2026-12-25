@@ -1,7 +1,9 @@
+import type { createWorker } from 'tesseract.js';
 import { parseTableImageText, type ImageTableResult } from './imageTable';
 import type { MappingEntry } from './types';
 
 export type OcrProgress = (label: string, progress: number) => void;
+export type OcrWorker = Awaited<ReturnType<typeof createWorker>>;
 
 function assetUrl(path: string): string {
   return new URL(path, document.baseURI).href;
@@ -73,22 +75,15 @@ async function preprocessImage(file: File): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-export async function recognizeTableImage(
-  file: File,
-  mappings: MappingEntry[],
-  onProgress: OcrProgress,
-  now: Date = new Date()
-): Promise<ImageTableResult> {
-  onProgress('Preparing picture…', 0);
-  const canvas = await preprocessImage(file);
-
+// Create the local OCR worker, run the task, then close the worker.
+export async function withTesseractWorker<T>(onProgress: OcrProgress, run: (worker: OcrWorker) => Promise<T>): Promise<T> {
   onProgress('Loading OCR engine…', 0);
   const { createWorker } = await import('tesseract.js');
 
   // Pass the exact core file (ending in ".js") so tesseract loads our single local SIMD LSTM build.
   const coreUrl = assetUrl('tesseract/tesseract-core-simd-lstm.wasm.js');
 
-  let worker: Awaited<ReturnType<typeof createWorker>> | null = null;
+  let worker: OcrWorker | null = null;
   try {
     worker = await createWorker('eng', 1, {
       workerPath: assetUrl('tesseract/worker.min.js'),
@@ -104,10 +99,23 @@ export async function recognizeTableImage(
         else if (message.status === 'recognizing text') onProgress('Reading picture…', progress);
       },
     });
-    onProgress('Reading picture…', 0);
-    const { data } = await worker.recognize(canvas);
-    return parseTableImageText(data.text, mappings, now);
+    return await run(worker);
   } finally {
     if (worker) await worker.terminate();
   }
+}
+
+export async function recognizeTableImage(
+  file: File,
+  mappings: MappingEntry[],
+  onProgress: OcrProgress,
+  now: Date = new Date()
+): Promise<ImageTableResult> {
+  onProgress('Preparing picture…', 0);
+  const canvas = await preprocessImage(file);
+  return withTesseractWorker(onProgress, async (worker) => {
+    onProgress('Reading picture…', 0);
+    const { data } = await worker.recognize(canvas);
+    return parseTableImageText(data.text, mappings, now);
+  });
 }

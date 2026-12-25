@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ImagePanel from './components/ImagePanel';
 import InstallBanner from './components/InstallBanner';
 import KpiBar from './components/KpiBar';
+import NapPanel from './components/NapPanel';
 import PastePanel from './components/PastePanel';
 import SettingsDrawer from './components/SettingsDrawer';
 import TicketTable from './components/TicketTable';
@@ -14,6 +15,7 @@ import { loadMappings, loadRows, saveMappings, saveRows } from './lib/storage';
 import type { BatchMode, FieldKey, MappingEntry, ToastMessage, TicketRow } from './lib/types';
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState<'lcp' | 'nap'>('lcp');
   const [rawInput, setRawInput] = useState('');
   const [rows, setRows] = useState<TicketRow[]>(() => loadRows());
   const [mappings, setMappings] = useState<MappingEntry[]>(() => loadMappings());
@@ -142,10 +144,10 @@ export default function App() {
           <img src="icons/icon.svg" alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-lg" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-extrabold tracking-tight text-slate-50 sm:text-xl">
-              LCP Ticket Sheet Formatter
+              FOOM Ticket Sheet Formatter
             </h1>
             <p className="hidden truncate text-xs text-slate-400 sm:block">
-              Raw TT / FOC alerts to 15-column NOC table · works offline
+              GNOC Ticket and LOCAL Ticket modules · works offline
             </p>
           </div>
           <button type="button" onClick={() => setSettingsOpen(true)} className="btn btn-secondary" aria-haspopup="dialog">
@@ -157,6 +159,43 @@ export default function App() {
       <InstallBanner />
 
       <main className="mx-auto max-w-[1600px] space-y-4 px-3 py-4 sm:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div
+          role="tablist"
+          aria-label="Ticket modules"
+          className="inline-flex gap-1 rounded-xl border border-slate-700 bg-slate-900 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="tab-lcp"
+            aria-selected={activeTab === 'lcp'}
+            aria-controls="panel-lcp"
+            onClick={() => setActiveTab('lcp')}
+            className={`min-h-9 rounded-lg px-5 text-sm font-bold transition-colors ${
+              activeTab === 'lcp' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            GNOC Ticket
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-nap"
+            aria-selected={activeTab === 'nap'}
+            aria-controls="panel-nap"
+            disabled
+            title="Ongoing development"
+            className="min-h-9 cursor-not-allowed rounded-lg px-5 text-sm font-bold text-slate-500 opacity-60"
+          >
+            LOCAL Ticket
+          </button>
+        </div>
+        <p className="text-xs text-slate-400">LOCAL Ticket: ongoing development</p>
+        </div>
+
+        {activeTab === 'lcp' ? (
+          <div role="tabpanel" id="panel-lcp" aria-labelledby="tab-lcp" className="space-y-4">
         <PastePanel
           value={rawInput}
           onChange={setRawInput}
@@ -222,6 +261,12 @@ export default function App() {
             "Copy Data" copies the data rows only, ready to paste below the header row.
           </p>
         </section>
+          </div>
+        ) : (
+          <div role="tabpanel" id="panel-nap" aria-labelledby="tab-nap">
+            <NapPanel mappings={mappings} onNotify={showToast} />
+          </div>
+        )}
       </main>
 
       <footer className="mx-auto max-w-[1600px] px-3 pb-8 text-xs text-slate-500 sm:px-5">

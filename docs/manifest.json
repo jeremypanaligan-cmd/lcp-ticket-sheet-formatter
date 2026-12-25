@@ -1,7 +1,7 @@
 {
-  "name": "LCP Ticket Sheet Formatter",
-  "short_name": "LCP Formatter",
-  "description": "Parse raw LCP DOWN and FOC trouble ticket blocks into a 15-column NOC spreadsheet.",
+  "name": "FOOM Ticket Sheet Formatter",
+  "short_name": "FOOM Formatter",
+  "description": "Parse raw LCP DOWN and FOC trouble tickets, and upload NAP pictures into a 15-column NOC spreadsheet.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
