@@ -113,11 +113,12 @@ function formatNow(now: Date): string {
   return `${pad2(now.getMonth() + 1)}/${pad2(now.getDate())}/${now.getFullYear()} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
 }
 
+// No down time in the ticket: use the current date and time.
 function fallbackDate(now: Date): ParsedDateTime {
   return {
     date: `${pad2(now.getMonth() + 1)}/${pad2(now.getDate())}/${now.getFullYear()}`,
     monthYear: `${MONTH_NAMES[now.getMonth()]}, ${now.getFullYear()}`,
-    time: '',
+    time: `${pad2(now.getHours())}:${pad2(now.getMinutes())}`,
   };
 }
 
@@ -137,6 +138,45 @@ function extractDateTime(text: string, now: Date): ParsedDateTime {
     if (parsed) return parsed;
   }
   return parseDateTimeValue(text) ?? fallbackDate(now);
+}
+
+// GNOC OLT/SWITCH ticket check: an OLT/SWITCH node code, or an OLT/SWITCH title line, and no LCP trouble.
+const OLT_NODE_CODE = /\b[A-Z]{2,6}\d{2,5}-(?:OLT|SW|SWITCH)-\d+\b/i;
+
+function isOltTicketText(text: string): boolean {
+  if (/\bLCP\s+DOWN\b/i.test(text)) return false;
+  if (OLT_NODE_CODE.test(text)) return true;
+  return /(?:^|\|)\s*(?:SA|NSA)\s*[-|]\s*(?:OLT|SWITCH)\b/i.test(text) || /\|\s*(?:OLT|SWITCH)\b/i.test(text);
+}
+
+// TROUBLE for OLT/SWITCH tickets: the words after "SA -"/"NSA -" (or the pipe field) before the province.
+export function extractOltTrouble(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim());
+  const line =
+    lines.find((value) => value.includes('|') && /\b(?:SA|NSA)\b/i.test(value) && /\b(?:OLT|SWITCH)\b/i.test(value)) ??
+    lines.find((value) => /^(?:SA|NSA)\s+-\s*(?:OLT|SWITCH)\b/i.test(value)) ??
+    '';
+  if (!line) return '';
+
+  if (line.includes('|')) {
+    const parts = line.split('|').map((part) => part.trim()).filter(Boolean);
+    const provinceIndex = parts.findIndex((part) => PROVINCES_LONGEST_FIRST.includes(part.toUpperCase().replace(/\s+/g, ' ')));
+    if (provinceIndex > 0) {
+      const candidate = parts[provinceIndex - 1];
+      if (candidate && !/^(?:SA|NSA)$/i.test(candidate)) return candidate.toUpperCase();
+    }
+    const modeIndex = parts.findIndex((part) => /^(?:SA|NSA)$/i.test(part));
+    if (modeIndex >= 0 && parts[modeIndex + 1]) return parts[modeIndex + 1].toUpperCase();
+    return '';
+  }
+
+  const segments = line.split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean);
+  if (segments.length >= 2) {
+    const modeIndex = segments.findIndex((part) => /^(?:SA|NSA)$/i.test(part));
+    const trouble = segments[(modeIndex >= 0 ? modeIndex : 0) + 1];
+    if (trouble) return trouble.toUpperCase();
+  }
+  return '';
 }
 
 export function cleanTicketBlock(raw: string): string {
@@ -265,6 +305,8 @@ export function parseTicketBlock(
     text.match(/\b(?:no\.?\s*of\s+)?affected\s*[:\-][ \t]*([\d,]+)/i);
   if (clientsMatch) clientsAffected = clientsMatch[1].replace(/,/g, '');
 
+  const isOltTicket = isOltTicketText(text);
+
   // PROVINCE: uppercase, every space becomes "_" (MOUNTAIN PROVINCE becomes MT_PROVINCE).
   let province = '';
   // Only treat "Province:" as a label at the start of a line, so the words "MOUNTAIN PROVINCE -" in a title are not read as a label.
@@ -291,7 +333,8 @@ export function parseTicketBlock(
   if (areaLabeled) area = areaLabeled[1].replace(/\s+/g, ' ').trim().toUpperCase();
   if (!area) area = location.area;
 
-  // FOR BACKBONE type of link DWDM/NPE
+  // FOR BACKBONE (DWDM/NPE) / FOR OLT (cause of DT): one column.
+  // Link type DWDM/NPE from the ticket, then the cause of DT.
   let backbone = '';
   const backboneLabeled = text.match(
     /\b(?:for\s+backbone(?:\s+type\s+of\s+link)?|backbone(?:\s+type)?|type\s+of\s+link|link\s+type)\b[ \t]*(?:\([^)\n]*\))?[ \t]*[:\-]?[ \t]*([^\n]*)/i
@@ -305,10 +348,10 @@ export function parseTicketBlock(
     if (token) backbone = token[1];
   }
 
-  // FOR OLT cause of DT
-  let oltCause = '';
+  // Cause of DT (for OLT/SWITCH tickets)
+  let causeOfDt = '';
   const cause = text.match(/\b(?:(?:for\s+)?olt\s+)?cause(?:\s+(?:of|for)\s+dt)?\b[ \t]*[:\-][ \t]*([^\n]+)/i);
-  if (cause) oltCause = cleanValue(cause[1]);
+  if (cause) causeOfDt = cleanValue(cause[1]);
 
   // SA/NSA: use the value in the ticket, default is SA.
   let saNsa = 'SA';
@@ -340,7 +383,7 @@ export function parseTicketBlock(
   }
 
   // TROUBLE
-  let trouble = '';
+  let trouble = isOltTicket ? extractOltTrouble(text) : '';
   const troubleLabeled = text.match(/\btrouble(?:\s+type)?\b[ \t]*[:\-][ \t]*([^\n]+)/i);
   if (troubleLabeled) trouble = cleanValue(troubleLabeled[1]).toUpperCase();
   if (!trouble) {
@@ -352,7 +395,18 @@ export function parseTicketBlock(
   let facility = '';
   const facilityLabeled = text.match(/\bfacility\b[ \t]*[:\-][ \t]*([A-Za-z0-9]+)/i);
   if (facilityLabeled) facility = facilityLabeled[1].toUpperCase();
-  if (!facility) facility = /\bNAP\b/.test(upper) || /^FOC[-_\s]/i.test(referenceNumber) ? 'NAP' : 'LCP';
+  if (!facility) {
+    if (/\bNAP\b/.test(upper) || /^FOC[-_\s]/i.test(referenceNumber)) facility = 'NAP';
+    else if (isOltTicket) facility = 'OLT/SWITCH';
+    else facility = 'LCP';
+  }
+
+  // OLT/SWITCH tickets: the column holds the cause of DT (default TBD). Other tickets hold the link type.
+  if (isOltTicket || facility === 'OLT/SWITCH') {
+    backbone = causeOfDt || 'TBD';
+  } else if (!backbone) {
+    backbone = causeOfDt;
+  }
 
   // REPORTED BY: explicit value first, then the default GNOC.
   let reportedBy = 'GNOC';
@@ -371,7 +425,7 @@ export function parseTicketBlock(
     area,
     referenceNumber,
     backbone,
-    oltCause,
+    spacer: '',
     description,
     clientsAffected,
     saNsa,

@@ -3,8 +3,8 @@ import type { ColumnDef } from './types';
 export { DEFAULT_MAPPINGS } from './defaultMappings';
 
 // Exact 15-column table layout (columns A to O).
-// A FACILITY ... H FOR OLT, I TICKET DESCRIPTION 2, J NO. CLIENTS AFFECTED,
-// K SA/NSA, L TROUBLE, M REPORTED BY, N DOWN TIME, O ENDORSE TIME.
+// A FACILITY ... G FOR BACKBONE (DWDM/NPE) / FOR OLT (cause of DT), H blank column, I TICKET DESCRIPTION 2,
+// J NO. CLIENTS AFFECTED, K SA/NSA, L TROUBLE, M REPORTED BY, N DOWN TIME, O ENDORSE TIME.
 export const COLUMNS: ColumnDef[] = [
   { key: 'facility', label: 'FACILITY', widthClass: 'w-24', emphasis: true },
   { key: 'monthYear', label: 'MONTH YEAR', widthClass: 'w-36' },
@@ -12,8 +12,8 @@ export const COLUMNS: ColumnDef[] = [
   { key: 'province', label: 'PROVINCE', widthClass: 'w-36' },
   { key: 'area', label: 'AREA', widthClass: 'w-36' },
   { key: 'referenceNumber', label: 'REFERENCE NUMBER', widthClass: 'w-44', emphasis: true },
-  { key: 'backbone', label: 'FOR BACKBONE type of link DWDM/NPE', widthClass: 'w-48' },
-  { key: 'oltCause', label: 'FOR OLT cause of DT', widthClass: 'w-44' },
+  { key: 'backbone', label: 'FOR BACKBONE (DWDM/NPE)\nFOR OLT (cause of DT)', widthClass: 'w-56' },
+  { key: 'spacer', label: '', widthClass: 'w-12' },
   { key: 'description', label: 'TICKET DESCRIPTION 2', widthClass: 'w-[26rem]', multiline: true },
   { key: 'clientsAffected', label: 'NO. CLIENTS AFFECTED', widthClass: 'w-28', inputMode: 'numeric', align: 'right' },
   { key: 'saNsa', label: 'SA/NSA', widthClass: 'w-20' },

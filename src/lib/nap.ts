@@ -451,7 +451,7 @@ export function buildNapRow(
     area: location.area,
     referenceNumber,
     backbone: '',
-    oltCause: '',
+    spacer: '',
     description,
     clientsAffected: '',
     saNsa: NAP_SA_NSA,

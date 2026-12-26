@@ -198,7 +198,7 @@ function parseImageLineInner(line: string, mappings: MappingEntry[], now: Date):
     area: '',
     referenceNumber,
     backbone: '',
-    oltCause: '',
+    spacer: '',
     description: '',
     clientsAffected: '',
     saNsa: 'SA',

@@ -23,7 +23,7 @@ export default function TicketTable({ rows, duplicateRefs, onUpdate, onDelete }:
                 key={column.key}
                 scope="col"
                 title={column.label || 'Blank separator column'}
-                className={`sticky top-0 z-20 border-b-2 border-amber-500/70 bg-slate-800 px-2 py-2.5 text-[11px] leading-tight font-bold tracking-wide break-words whitespace-normal text-amber-300 uppercase ${column.widthClass}`}
+                className={`sticky top-0 z-20 border-b-2 border-amber-500/70 bg-slate-800 px-2 py-2.5 text-[11px] leading-tight font-bold tracking-wide break-words whitespace-pre-line text-amber-300 uppercase ${column.widthClass}`}
               >
                 {column.label || <span aria-hidden="true">&nbsp;</span>}
               </th>
@@ -38,7 +38,7 @@ export default function TicketTable({ rows, duplicateRefs, onUpdate, onDelete }:
               <tr key={row.id} className={isDuplicate ? 'bg-rose-950/50' : 'bg-slate-900 hover:bg-slate-800/50'}>
                 {COLUMNS.map((column) => {
                   const value = row[column.key];
-                  const ariaLabel = `${column.label} row ${rowIndex + 1}`;
+                  const ariaLabel = `${column.label.split('\n').join(' ')} row ${rowIndex + 1}`;
                   const base = `${column.widthClass} ${column.align === 'right' ? 'text-right' : ''}`;
 
                   return (

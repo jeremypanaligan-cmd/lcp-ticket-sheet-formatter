@@ -6,7 +6,7 @@ export type FieldKey =
   | 'area'
   | 'referenceNumber'
   | 'backbone'
-  | 'oltCause'
+  | 'spacer'
   | 'description'
   | 'clientsAffected'
   | 'saNsa'

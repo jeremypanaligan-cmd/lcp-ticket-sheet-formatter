@@ -36,6 +36,9 @@ export function loadRows(key: 'rows' | 'napRows' = 'rows'): TicketRow[] {
       const value = source[column.key];
       row[column.key] = typeof value === 'string' ? value : '';
     }
+    // Older saved rows had two columns, "backbone" and "oltCause". Merge them into one column.
+    const oldCause = source.oltCause;
+    if (typeof oldCause === 'string' && oldCause.trim() !== '') row.backbone = oldCause;
     return [row];
   });
 }
