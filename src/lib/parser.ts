@@ -149,26 +149,42 @@ function isOltTicketText(text: string): boolean {
   return /(?:^|\|)\s*(?:SA|NSA)\s*[-|]\s*(?:OLT|SWITCH)\b/i.test(text) || /\|\s*(?:OLT|SWITCH)\b/i.test(text);
 }
 
+// Pipe title line "REF | ... | SA/NSA | TROUBLE | PROVINCE | NODE": the field before the province,
+// or the field after SA/NSA when the province is not in the line.
+function pipeTitleTrouble(line: string): string {
+  const parts = line.split('|').map((part) => part.trim()).filter(Boolean);
+  const provinceIndex = parts.findIndex((part) => PROVINCES_LONGEST_FIRST.includes(part.toUpperCase().replace(/\s+/g, ' ')));
+  if (provinceIndex > 0) {
+    const candidate = parts[provinceIndex - 1];
+    if (candidate && !/^(?:SA|NSA)$/i.test(candidate)) return candidate.toUpperCase();
+  }
+  const modeIndex = parts.findIndex((part) => /^(?:SA|NSA)$/i.test(part));
+  if (modeIndex >= 0 && parts[modeIndex + 1]) return parts[modeIndex + 1].toUpperCase();
+  return '';
+}
+
+// TROUBLE for NAP pipe tickets, for example "TT-... | LASTMILE | MINOR | SA | NAP DOWN | ILOCOS NORTE | BRI001 LP16 NP2".
+export function extractNapTrouble(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim());
+  const line = lines.find((value) => value.includes('|') && /\b(?:SA|NSA)\b/i.test(value) && /\bNAP\b/i.test(value));
+  if (line) {
+    const trouble = pipeTitleTrouble(line);
+    if (trouble) return trouble;
+  }
+  const napDown = text.match(/\bNAP\s+(?:DOWN|UPLINK\s+DOWN|LOW\s+POWER|NO\s+POWER)\b/i);
+  return napDown ? napDown[0].toUpperCase().replace(/\s+/g, ' ') : '';
+}
+
 // TROUBLE for OLT/SWITCH tickets: the words after "SA -"/"NSA -" (or the pipe field) before the province.
 export function extractOltTrouble(text: string): string {
   const lines = text.split('\n').map((line) => line.trim());
-  const line =
-    lines.find((value) => value.includes('|') && /\b(?:SA|NSA)\b/i.test(value) && /\b(?:OLT|SWITCH)\b/i.test(value)) ??
-    lines.find((value) => /^(?:SA|NSA)\s+-\s*(?:OLT|SWITCH)\b/i.test(value)) ??
-    '';
-  if (!line) return '';
+  const pipeLine = lines.find(
+    (value) => value.includes('|') && /\b(?:SA|NSA)\b/i.test(value) && /\b(?:OLT|SWITCH)\b/i.test(value)
+  );
+  if (pipeLine) return pipeTitleTrouble(pipeLine);
 
-  if (line.includes('|')) {
-    const parts = line.split('|').map((part) => part.trim()).filter(Boolean);
-    const provinceIndex = parts.findIndex((part) => PROVINCES_LONGEST_FIRST.includes(part.toUpperCase().replace(/\s+/g, ' ')));
-    if (provinceIndex > 0) {
-      const candidate = parts[provinceIndex - 1];
-      if (candidate && !/^(?:SA|NSA)$/i.test(candidate)) return candidate.toUpperCase();
-    }
-    const modeIndex = parts.findIndex((part) => /^(?:SA|NSA)$/i.test(part));
-    if (modeIndex >= 0 && parts[modeIndex + 1]) return parts[modeIndex + 1].toUpperCase();
-    return '';
-  }
+  const line = lines.find((value) => /^(?:SA|NSA)\s+-\s*(?:OLT|SWITCH)\b/i.test(value)) ?? '';
+  if (!line) return '';
 
   const segments = line.split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean);
   if (segments.length >= 2) {
@@ -386,10 +402,13 @@ export function parseTicketBlock(
   let trouble = isOltTicket ? extractOltTrouble(text) : '';
   const troubleLabeled = text.match(/\btrouble(?:\s+type)?\b[ \t]*[:\-][ \t]*([^\n]+)/i);
   if (troubleLabeled) trouble = cleanValue(troubleLabeled[1]).toUpperCase();
+  if (!trouble && /\bNAP\b/.test(upper)) trouble = extractNapTrouble(text);
   if (!trouble) {
     if (/MULTIPLE\s+LCP\s+DOWN/i.test(text)) trouble = 'MULTIPLE LCP DOWN';
     else if (/LCP\s+DOWN/i.test(text)) trouble = 'LCP DOWN';
   }
+  // NAP DOWN in the ticket description is written as NAP NO POWER in the table.
+  if (trouble.trim().toUpperCase() === 'NAP DOWN') trouble = 'NAP NO POWER';
 
   // FACILITY: explicit "Facility:" first, then NAP for FOC/NAP alerts, else LCP.
   let facility = '';
