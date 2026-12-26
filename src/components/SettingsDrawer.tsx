@@ -8,9 +8,18 @@ interface SettingsDrawerProps {
   onClose: () => void;
   mappings: MappingEntry[];
   onMappingsChange: (mappings: MappingEntry[]) => void;
+  shortcutsOn: boolean;
+  onShortcutsChange: (enabled: boolean) => void;
 }
 
-export default function SettingsDrawer({ open, onClose, mappings, onMappingsChange }: SettingsDrawerProps) {
+export default function SettingsDrawer({
+  open,
+  onClose,
+  mappings,
+  onMappingsChange,
+  shortcutsOn,
+  onShortcutsChange,
+}: SettingsDrawerProps) {
   const [focusId, setFocusId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -69,6 +78,41 @@ export default function SettingsDrawer({ open, onClose, mappings, onMappingsChan
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4">
+          {/* Shortcut keys */}
+          <section className="rounded-xl border border-slate-700 bg-slate-950/60 p-3 sm:p-4" aria-labelledby="shortcuts-heading">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="shortcuts-heading" className="text-sm font-bold tracking-wide text-slate-100 uppercase">
+                  Shortcut Keys
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  When on: press Enter in the Raw Ticket Blocks text box to parse right away (Shift+Enter makes a new
+                  line). After a parse or a table picture is read, press Ctrl+C to copy the table data. Ctrl+C still
+                  copies highlighted text when you select text.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={shortcutsOn}
+                aria-label="Shortcut keys"
+                onClick={() => onShortcutsChange(!shortcutsOn)}
+                className={`relative h-7 w-12 shrink-0 rounded-full border transition-colors ${
+                  shortcutsOn ? 'border-amber-400 bg-amber-400' : 'border-slate-600 bg-slate-800'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-slate-950 transition-all ${
+                    shortcutsOn ? 'left-6' : 'left-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+            <p className="mt-2 text-xs font-bold text-slate-300">
+              Shortcut keys: {shortcutsOn ? 'ON' : 'OFF'}
+            </p>
+          </section>
+
           {/* Node-to-Area Mapping */}
           <section className="rounded-xl border border-slate-700 bg-slate-950/60 p-3 sm:p-4" aria-labelledby="mapping-heading">
             <h3 id="mapping-heading" className="text-sm font-bold tracking-wide text-slate-100 uppercase">

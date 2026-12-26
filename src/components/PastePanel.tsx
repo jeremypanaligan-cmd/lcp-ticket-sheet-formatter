@@ -10,6 +10,7 @@ interface PastePanelProps {
   onParse: () => void;
   batchMode: BatchMode;
   onBatchModeChange: (mode: BatchMode) => void;
+  shortcutsOn: boolean;
 }
 
 const PLACEHOLDER = `Paste raw ticket blocks here. Example:
@@ -39,6 +40,7 @@ export default function PastePanel({
   onParse,
   batchMode,
   onBatchModeChange,
+  shortcutsOn,
 }: PastePanelProps) {
   const detected = useMemo(() => countTicketBlocks(value), [value]);
   const isReplace = batchMode === 'replace';
@@ -68,6 +70,13 @@ export default function PastePanel({
         id="raw-ticket-input"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (!shortcutsOn) return;
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            if (detected > 0) onParse();
+          }
+        }}
         placeholder={PLACEHOLDER}
         spellCheck={false}
         autoCapitalize="off"
@@ -127,6 +136,7 @@ export default function PastePanel({
         {isReplace
           ? 'Replace mode: parsing a new batch REPLACES all rows in the table.'
           : 'Append mode: parsed rows are ADDED after the rows already in the table.'}
+        {shortcutsOn && ' Shortcut keys are on: press Enter in the text box to parse (Shift+Enter for a new line), then Ctrl+C to copy the table data.'}
       </p>
     </section>
   );

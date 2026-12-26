@@ -92,6 +92,14 @@ export function loadMappings(): MappingEntry[] {
   return merged;
 }
 
+export function loadShortcuts(): boolean {
+  return readJson<boolean>('shortcuts', false) === true;
+}
+
+export function saveShortcuts(enabled: boolean): void {
+  writeJson('shortcuts', enabled);
+}
+
 export function saveMappings(mappings: MappingEntry[]): void {
   writeJson('mappings', mappings);
   writeJson('mappings-version', MAPPINGS_VERSION);

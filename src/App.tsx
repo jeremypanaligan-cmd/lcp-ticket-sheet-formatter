@@ -11,7 +11,7 @@ import { CheckIcon, CopyIcon } from './components/icons';
 import { copyTextToClipboard, rowsToMatrix, toTsv } from './lib/export';
 import { parseBatch } from './lib/parser';
 import { SAMPLE_BATCH } from './lib/sample';
-import { loadMappings, loadRows, saveMappings, saveRows } from './lib/storage';
+import { loadMappings, loadRows, loadShortcuts, saveMappings, saveRows, saveShortcuts } from './lib/storage';
 import type { BatchMode, FieldKey, MappingEntry, ToastMessage, TicketRow } from './lib/types';
 
 export default function App() {
@@ -24,6 +24,7 @@ export default function App() {
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [copied, setCopied] = useState(false);
+  const [shortcutsOn, setShortcutsOn] = useState<boolean>(() => loadShortcuts());
   const toastTimer = useRef<number | null>(null);
   const copiedTimer = useRef<number | null>(null);
 
@@ -33,6 +34,9 @@ export default function App() {
   useEffect(() => {
     saveMappings(mappings);
   }, [mappings]);
+  useEffect(() => {
+    saveShortcuts(shortcutsOn);
+  }, [shortcutsOn]);
   useEffect(() => {
     return () => {
       if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
@@ -118,7 +122,7 @@ export default function App() {
     showToast('info', 'Table cleared. Ready for a new batch.');
   };
 
-  const handleCopyData = async () => {
+  const handleCopyData = useCallback(async () => {
     if (rows.length === 0) {
       showToast('error', 'There are no rows to copy.');
       return;
@@ -132,7 +136,32 @@ export default function App() {
     } else {
       showToast('error', 'Could not copy to the clipboard. Try again from a secure page (https or localhost).');
     }
-  };
+  }, [rows, showToast]);
+
+  // Shortcut keys: Ctrl+C (Cmd+C on Mac) copies the table data after a parse or an OCR read.
+  useEffect(() => {
+    if (!shortcutsOn) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'c') return;
+      if (rows.length === 0) return;
+      const selection = window.getSelection();
+      if (selection && selection.toString().length > 0) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        if (target.tagName === 'TEXTAREA' && document.activeElement === target) {
+          const area = target as HTMLTextAreaElement;
+          if (area.selectionStart !== area.selectionEnd) return;
+        } else {
+          return;
+        }
+      }
+      event.preventDefault();
+      void handleCopyData();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [shortcutsOn, rows, handleCopyData]);
 
   const duplicatePreview = duplicateList.slice(0, 6).join(', ');
   const duplicateMore = duplicateList.length > 6 ? `, +${duplicateList.length - 6} more` : '';
@@ -204,6 +233,7 @@ export default function App() {
           onParse={handleParse}
           batchMode={batchMode}
           onBatchModeChange={setBatchMode}
+          shortcutsOn={shortcutsOn}
         />
 
         <ImagePanel mappings={mappings} onRows={handleImageRows} />
@@ -270,10 +300,19 @@ export default function App() {
       </main>
 
       <footer className="mx-auto max-w-[1600px] px-3 pb-8 text-xs text-slate-500 sm:px-5">
+        <span className="font-bold text-slate-300">Developed by Jeremy</span>
+        <span className="mx-1.5">·</span>
         Works offline after the first load. Data stays in this browser until you copy it.
       </footer>
 
-      <SettingsDrawer open={settingsOpen} onClose={closeSettings} mappings={mappings} onMappingsChange={setMappings} />
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={closeSettings}
+        mappings={mappings}
+        onMappingsChange={setMappings}
+        shortcutsOn={shortcutsOn}
+        onShortcutsChange={setShortcutsOn}
+      />
       <Toast toast={toast} />
     </div>
   );
